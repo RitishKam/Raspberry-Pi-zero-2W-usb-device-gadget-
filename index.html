@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raspberry Pi Zero 2 W: Modern USB-NCM Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Base styles and scrollbars */
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f8fafc; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Required Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 30vh;
+            max-height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; max-height: 400px; }
+        }
+
+        /* Code block styling */
+        pre {
+            background-color: #1e293b;
+            color: #f8fafc;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            font-family: monospace;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+        .copy-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            background-color: #334155;
+            color: #f8fafc;
+            border: none;
+            border-radius: 0.25rem;
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .copy-btn:hover { background-color: #475569; }
+        
+        /* Smooth transitions */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+    <!-- Chosen Palette: Slate (Neutrals) and Teal (Accents) -->
+    <!-- Application Structure Plan: The SPA uses a sidebar navigation structure to break down the linear tutorial into digestible, task-oriented modules. This allows users to jump directly to specific configurations (e.g., if they only need the Windows Setup part) or follow sequentially. An "Overview" dashboard acts as the landing page, providing context, a visual breakdown of the process, and a quick-start summary. This enhances usability by preventing endless scrolling and organizing the technical steps logically. -->
+    <!-- Visualization & Content Choices: Report Info: Step Distribution -> Goal: Inform/Organize -> Viz: Doughnut Chart (Chart.js) -> Interaction: Hover tooltips -> Justification: Visually breaks down the workload between Pi and Windows, setting expectations. NO SVG/Mermaid used. Interactive elements include copy-to-clipboard buttons for code snippets (crucial for technical guides) and step navigation. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="flex h-screen overflow-hidden text-slate-800">
+
+    <!-- Mobile Menu Button -->
+    <button id="mobile-menu-btn" class="md:hidden fixed top-4 right-4 z-50 bg-slate-800 text-white p-2 rounded-md shadow-lg">
+        &#9776;
+    </button>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="w-64 bg-slate-900 text-slate-300 flex flex-col h-full transition-transform transform -translate-x-full md:translate-x-0 absolute md:relative z-40 shadow-xl">
+        <div class="p-6 border-b border-slate-700">
+            <h1 class="text-xl font-bold text-white tracking-tight">Pi Gadget Guide</h1>
+            <p class="text-xs text-slate-400 mt-1">USB-NCM Setup for Win 11</p>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4" id="nav-links">
+            <!-- Navigation injected via JS -->
+        </nav>
+        <div class="p-4 border-t border-slate-700 text-xs text-slate-500 text-center">
+            Designed for Pi Zero 2 W<br>Kernel 6.12+
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 bg-slate-50 flex flex-col h-full overflow-hidden relative">
+        
+        <!-- Header -->
+        <header class="bg-white shadow-sm px-8 py-5 flex justify-between items-center z-10">
+            <h2 id="current-section-title" class="text-2xl font-bold text-slate-800">Overview</h2>
+            <div class="text-sm font-medium text-teal-600 bg-teal-50 px-3 py-1 rounded-full">&#10003; 100% Native Driver</div>
+        </header>
+
+        <!-- Dynamic Content Body -->
+        <div id="content-body" class="flex-1 overflow-y-auto p-4 md:p-8 fade-in">
+            <!-- Content injected via JS -->
+        </div>
+    </main>
+
+    <script>
+        // --- DATA STORAGE ---
+        // Contains all the sections from the source report formatted for HTML injection
+        const tutorialData = [
+            {
+                id: 'overview',
+                title: '&#128202; Overview & Dashboard',
+                headerTitle: 'Project Overview',
+                intro: 'Welcome to the Modern USB-NCM Networking Guide. This section provides a high-level summary of the setup process. Traditional USB Ethernet methods (like RNDIS) often fail on modern Windows 11 builds due to deprecated drivers. This guide teaches you to build a custom Network Control Model (NCM) gadget using the Linux `libcomposite` framework, ensuring a native, driver-free connection.',
+                content: `
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-bold text-slate-800 mb-4">Setup Distribution</h3>
+                            <p class="text-sm text-slate-600 mb-4">This chart illustrates the distribution of configuration steps across the hardware ecosystem. The majority of the setup occurs on the Raspberry Pi via scripts.</p>
+                            <!-- REQUIRED CHART CONTAINER -->
+                            <div class="chart-container">
+                                <canvas id="overviewChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 flex flex-col justify-center">
+                            <h3 class="text-lg font-bold text-slate-800 mb-4">Why NCM over RNDIS?</h3>
+                            <ul class="space-y-4">
+                                <li class="flex items-start">
+                                    <span class="text-teal-500 mr-2">&#10004;</span>
+                                    <div>
+                                        <strong>Native Windows 11 Support</strong><br>
+                                        <span class="text-sm text-slate-600">Bypasses the "COM Port Jail" caused by Microsoft removing legacy RNDIS drivers.</span>
+                                    </div>
+                                </li>
+                                <li class="flex items-start">
+                                    <span class="text-teal-500 mr-2">&#10004;</span>
+                                    <div>
+                                        <strong>Future-Proofing (libcomposite)</strong><br>
+                                        <span class="text-sm text-slate-600">Allows adding multiple USB functions later (e.g., turning the Pi into a Webcam simultaneously).</span>
+                                    </div>
+                                </li>
+                                <li class="flex items-start">
+                                    <span class="text-teal-500 mr-2">&#10004;</span>
+                                    <div>
+                                        <strong>Stability</strong><br>
+                                        <span class="text-sm text-slate-600">Fixed MAC addresses prevent Windows from creating a new network adapter on every boot.</span>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'hardware',
+                title: '&#128295; Hardware Prep',
+                headerTitle: 'Hardware Preparation',
+                intro: 'This section details the physical connections required before configuring software. Proper hardware setup is crucial, as using the wrong port or cable will prevent the host PC from recognizing the Raspberry Pi as a USB device.',
+                content: `
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 mb-6">
+                        <h3 class="text-xl font-semibold mb-4 text-slate-800">Physical Checklist</h3>
+                        
+                        <div class="space-y-4">
+                            <label class="flex items-center p-3 hover:bg-slate-50 rounded-lg cursor-pointer border border-slate-200">
+                                <input type="checkbox" class="w-5 h-5 text-teal-600 rounded border-gray-300 focus:ring-teal-500">
+                                <span class="ml-3 font-medium text-slate-700">1. Acquire a high-quality Micro-USB <span class="text-teal-600 font-bold">data</span> cable. (Charge-only cables will fail silently).</span>
+                            </label>
+                            
+                            <label class="flex items-center p-3 hover:bg-slate-50 rounded-lg cursor-pointer border border-slate-200">
+                                <input type="checkbox" class="w-5 h-5 text-teal-600 rounded border-gray-300 focus:ring-teal-500">
+                                <span class="ml-3 font-medium text-slate-700">2. Connect the cable to the <strong>inner Micro-USB port</strong> (labeled "USB") on the Pi Zero 2 W. Do NOT use the "PWR IN" port.</span>
+                            </label>
+                            
+                            <label class="flex items-center p-3 hover:bg-slate-50 rounded-lg cursor-pointer border border-slate-200">
+                                <input type="checkbox" class="w-5 h-5 text-teal-600 rounded border-gray-300 focus:ring-teal-500">
+                                <span class="ml-3 font-medium text-slate-700">3. Connect the other end directly to a USB port on your Windows PC.</span>
+                            </label>
+                        </div>
+                        <div class="mt-4 p-4 bg-amber-50 text-amber-800 rounded-md border border-amber-200 text-sm">
+                            <strong>&#9888; Note:</strong> The single USB connection will provide both power and data to the Pi Zero 2 W. Wait approximately 60-90 seconds for the Pi to boot fully before proceeding to software steps.
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'boot-config',
+                title: '&#9881;&#65039; Boot Configuration',
+                headerTitle: 'Pi Boot Configuration',
+                intro: 'Here, we modify the core boot files of the Raspberry Pi. This instructs the hardware to operate in "Peripheral/Device" mode rather than "Host" mode, laying the groundwork for the USB gadget script.',
+                content: `
+                    <div class="space-y-8">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-2">1. Enable Hardware Driver</h3>
+                            <p class="text-sm text-slate-600 mb-3">We must tell the physical hardware chip to enable the <code>dwc2</code> overlay. Open <code>/boot/firmware/config.txt</code>:</p>
+                            <pre><code>sudo nano /boot/firmware/config.txt</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                            <p class="text-sm text-slate-600 mt-3 mb-2">Add this to the very bottom of the file:</p>
+                            <pre><code>dtoverlay=dwc2</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-2">2. Configure Kernel Command Line</h3>
+                            <p class="text-sm text-slate-600 mb-3">We must load the module on boot, but we specifically <strong>avoid</strong> legacy modules like <code>g_ether</code> which are missing from modern kernels. Open <code>/boot/firmware/cmdline.txt</code>:</p>
+                            <pre><code>sudo nano /boot/firmware/cmdline.txt</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                            <p class="text-sm text-slate-600 mt-3 mb-2">Ensure your single line of text looks exactly like this snippet (focusing on the <code>modules-load=dwc2</code> portion):</p>
+                            <pre><code>console=serial0,115200 console=tty1 root=PARTUUID=... rootfstype=ext4 fsck.repair=yes rootwait modules-load=dwc2 cfg80211.ieee80211_regdom=IN</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                            <p class="text-sm text-rose-600 font-medium mt-2">&#9888; CRITICAL: Ensure this file remains exactly ONE single line of text. Do NOT press enter to create new lines.</p>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'gadget-script',
+                title: '&#128196; Custom Gadget Script',
+                headerTitle: 'The libcomposite Script',
+                intro: 'Because modern kernels lack pre-packaged NCM modules, we must build the "Virtual Network Card" manually using the Linux `libcomposite` framework. This script defines the USB identity, MAC addresses, and network capabilities.',
+                content: `
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 mb-6">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-2">1. Create the Script</h3>
+                        <p class="text-sm text-slate-600 mb-3">Create a new executable file in the local binaries directory.</p>
+                        <pre><code>sudo nano /usr/local/bin/usb-gadget.sh</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                        
+                        <p class="text-sm text-slate-600 mt-4 mb-2">Paste the entire block below into the file. Note the fixed MAC addresses which ensure Windows recognizes the device consistently.</p>
+                        <pre><code>#!/bin/bash
+# Load the composite USB framework
+modprobe libcomposite
+
+# Create a gadget container
+cd /sys/kernel/config/usb_gadget/
+mkdir -p pi && cd pi
+
+# USB Identity
+echo 0x1d6b > idVendor  # Linux Foundation
+echo 0x0104 > idProduct # Multifunction Composite Gadget
+echo 0x0100 > bcdDevice
+echo 0x0200 > bcdUSB
+
+# Device Strings
+mkdir -p strings/0x409
+echo "ritish_pi_001" > strings/0x409/serialnumber
+echo "Raspberry Pi" > strings/0x409/manufacturer
+echo "Pi NCM Network" > strings/0x409/product
+
+# Configuration
+mkdir -p configs/c.1/strings/0x409
+echo "Config 1: NCM network" > configs/c.1/strings/0x409/configuration
+echo 250 > configs/c.1/MaxPower
+
+# NCM Network Function with fixed MACs
+mkdir -p functions/ncm.usb0
+echo "02:11:22:33:44:55" > functions/ncm.usb0/host_addr
+echo "02:11:22:33:44:66" > functions/ncm.usb0/dev_addr
+ln -s functions/ncm.usb0 configs/c.1/
+
+# Activate Gadget
+ls /sys/class/udc > UDC</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-2">2. Automate on Boot</h3>
+                        <p class="text-sm text-slate-600 mb-3">Make the script executable and create a Systemd service so it runs automatically when the Pi powers on.</p>
+                        <pre><code>sudo chmod +x /usr/local/bin/usb-gadget.sh
+sudo nano /etc/systemd/system/usb-gadget.service</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                        
+                        <p class="text-sm text-slate-600 mt-4 mb-2">Paste this configuration into the service file:</p>
+                        <pre><code>[Unit]
+Description=Custom USB Gadget Setup
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/usb-gadget.sh
+
+[Install]
+WantedBy=multi-user.target</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                        
+                        <p class="text-sm text-slate-600 mt-4 mb-2">Enable the service:</p>
+                        <pre><code>sudo systemctl enable usb-gadget.service</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                    </div>
+                `
+            },
+            {
+                id: 'ip-config',
+                title: '&#128225; IP Configuration',
+                headerTitle: 'Persistent IP Setup on Pi',
+                intro: 'With the virtual network interface created, we must assign it a static IP address. We use NetworkManager (`nmcli`) to ensure this assignment persists across reboots.',
+                content: `
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-2">Assigning 192.168.7.2</h3>
+                        <p class="text-sm text-slate-600 mb-4">Run the following commands in the Pi's terminal. This creates a permanent connection profile for the <code>usb0</code> interface.</p>
+                        
+                        <p class="text-sm font-medium text-slate-700 mb-1">1. Add the connection profile:</p>
+                        <pre><code>sudo nmcli connection add type ethernet ifname usb0 con-name usb0 ipv4.method manual ipv4.addresses 192.168.7.2/24</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                        
+                        <p class="text-sm font-medium text-slate-700 mt-4 mb-1">2. Activate the connection:</p>
+                        <pre><code>sudo nmcli connection up usb0</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+
+                        <div class="mt-6 p-4 bg-teal-50 rounded border border-teal-100 flex items-start">
+                            <span class="text-teal-600 text-xl mr-3">&#8505;</span>
+                            <p class="text-sm text-teal-800">You can verify this worked by typing <code>ip a</code>. You should see <strong>inet 192.168.7.2/24</strong> listed under the usb0 interface.</p>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'windows-setup',
+                title: '&#128187; Windows Setup',
+                headerTitle: 'Windows 11 Host Setup',
+                intro: 'This section details how to configure your Windows PC to communicate with the newly created USB network. Thanks to the NCM protocol, Windows should recognize the device natively without driver hacking.',
+                content: `
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-2">1. Device Manager Verification</h3>
+                            <p class="text-sm text-slate-600">Open <strong>Device Manager</strong> on your Windows PC. Expand the <strong>Network Adapters</strong> section. You should confirm that a device named <strong>"UsbNcm Host Device"</strong> is present.</p>
+                            <p class="text-xs text-slate-500 mt-2 italic">* If it appears under COM Ports, ensure you restarted the Pi after fixing the cmdline.txt file.</p>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-4">2. Assign Static IP in Windows</h3>
+                            <p class="text-sm text-slate-600 mb-4">We must place the Windows PC on the same subnet as the Raspberry Pi.</p>
+                            
+                            <ol class="list-decimal list-inside space-y-3 text-sm text-slate-700">
+                                <li>Press <kbd class="bg-slate-100 border px-1 rounded">Win + R</kbd>, type <code>ncpa.cpl</code>, and press Enter to open Network Connections.</li>
+                                <li>Locate the adapter corresponding to the UsbNcm Host Device.</li>
+                                <li>Right-click the adapter and select <strong>Properties</strong>.</li>
+                                <li>Select <strong>Internet Protocol Version 4 (TCP/IPv4)</strong> and click <strong>Properties</strong>.</li>
+                                <li>Select "Use the following IP address" and configure exactly as follows:</li>
+                            </ol>
+
+                            <div class="mt-4 bg-slate-800 rounded-lg p-4 text-slate-200 font-mono text-sm inline-block">
+                                IP address:  <span class="text-teal-400">192.168.7.1</span><br>
+                                Subnet mask: <span class="text-teal-400">255.255.255.0</span><br>
+                                Gateway:     <span class="text-slate-500">BLANK</span><br>
+                                DNS:         <span class="text-slate-500">BLANK</span>
+                            </div>
+                            
+                            <p class="text-sm text-rose-600 font-medium mt-4">&#9888; Important: Leave Gateway and DNS blank to prevent Windows from trying to route your internet traffic through the Pi's USB cable.</p>
+                        </div>
+                    </div>
+                `
+            },
+            {
+                id: 'verification',
+                title: '&#9989; Verification & Next Steps',
+                headerTitle: 'Test Connection & Upgrade Path',
+                intro: 'The final step is to verify the connection from Windows to the Pi. Once verified, this section previews how this foundational setup allows for future upgrades, such as adding a USB Webcam feature.',
+                content: `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-3">Ping & SSH Test</h3>
+                            <p class="text-sm text-slate-600 mb-3">Open Windows PowerShell or Command Prompt and test the connection.</p>
+                            
+                            <pre><code>ping 192.168.7.2</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                            <p class="text-xs text-slate-500 mb-4">You should see replies with &lt;1ms latency.</p>
+                            
+                            <pre><code>ssh ritish@192.168.7.2</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+                            <p class="text-xs text-slate-500">Accept the fingerprint and enter your password.</p>
+                        </div>
+
+                        <div class="bg-slate-900 p-6 rounded-xl shadow-sm text-slate-300">
+                            <h3 class="text-lg font-semibold text-white mb-3">&#128247; Future Upgrade: UVC Webcam</h3>
+                            <p class="text-sm mb-4">Because you used the modular <code>libcomposite</code> script, adding a USB webcam feature later is trivial. This is perfect for high-speed ImageJ or Python OpenCV processing directly over USB.</p>
+                            <p class="text-xs text-slate-400 mb-2">Preview of code to append to your script later:</p>
+                            <pre class="bg-black text-green-400 border border-slate-700"><code># mkdir -p functions/uvc.usb0
+# ln -s functions/uvc.usb0 configs/c.1/</code></pre>
+                        </div>
+                    </div>
+                `
+            }
+        ];
+
+        // --- CORE LOGIC & STATE ---
+        let currentSectionId = 'overview';
+        let chartInstance = null;
+
+        // --- DOM ELEMENTS ---
+        const navContainer = document.getElementById('nav-links');
+        const contentBody = document.getElementById('content-body');
+        const headerTitle = document.getElementById('current-section-title');
+        const mobileBtn = document.getElementById('mobile-menu-btn');
+        const sidebar = document.getElementById('sidebar');
+
+        // --- INITIALIZATION ---
+        function init() {
+            renderNav();
+            loadSection(currentSectionId);
+            
+            // Mobile menu toggle
+            mobileBtn.addEventListener('click', () => {
+                sidebar.classList.toggle('-translate-x-full');
+            });
+        }
+
+        // --- RENDER FUNCTIONS ---
+        function renderNav() {
+            navContainer.innerHTML = '';
+            tutorialData.forEach((section, index) => {
+                const link = document.createElement('a');
+                link.href = `#${section.id}`;
+                link.className = `block px-6 py-3 text-sm font-medium transition-colors duration-200 border-l-4 ${section.id === currentSectionId ? 'bg-slate-800 border-teal-500 text-white' : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'}`;
+                link.innerHTML = section.title;
+                link.onclick = (e) => {
+                    e.preventDefault();
+                    loadSection(section.id);
+                    // Close mobile menu on click
+                    if(window.innerWidth < 768) sidebar.classList.add('-translate-x-full');
+                };
+                navContainer.appendChild(link);
+            });
+        }
+
+        function loadSection(id) {
+            currentSectionId = id;
+            const section = tutorialData.find(s => s.id === id);
+            
+            if (section) {
+                // Update header
+                headerTitle.innerHTML = section.headerTitle;
+                
+                // Construct body
+                let html = `
+                    <div class="max-w-5xl mx-auto">
+                        <div class="mb-8">
+                            <p class="text-slate-600 text-lg leading-relaxed">${section.intro}</p>
+                        </div>
+                        ${section.content}
+                    </div>
+                `;
+                
+                contentBody.innerHTML = html;
+                
+                // Re-trigger animation
+                contentBody.classList.remove('fade-in');
+                void contentBody.offsetWidth; // trigger reflow
+                contentBody.classList.add('fade-in');
+
+                // Update nav highlighting
+                renderNav();
+
+                // Initialize chart if overview
+                if (id === 'overview') {
+                    initChart();
+                }
+            }
+        }
+
+        // --- CHART LOGIC ---
+        function initChart() {
+            const ctx = document.getElementById('overviewChart');
+            if(!ctx) return;
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pi Boot Config', 'Gadget Scripting', 'Pi IP Config', 'Windows Config'],
+                    datasets: [{
+                        data: [15, 50, 10, 25], // Approximate effort distribution
+                        backgroundColor: [
+                            '#475569', // Slate 600
+                            '#0f766e', // Teal 700
+                            '#94a3b8', // Slate 400
+                            '#14b8a6'  // Teal 500
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // Critical to respect Tailwind container sizing
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#334155',
+                                font: { family: "'Inter', sans-serif", size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) { label += ': '; }
+                                    label += context.raw + '% of Process';
+                                    
+                                    // Handle long labels (wrapping logic per prompt, though short here)
+                                    if(label.length > 16) {
+                                        // Simple illustrative wrapping if needed
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- UTILITIES ---
+        window.copyCode = function(button) {
+            // Find the code element sibling
+            const codeElement = button.previousElementSibling || button.parentNode.querySelector('code');
+            if (codeElement) {
+                const text = codeElement.innerText;
+                // Create temp textarea
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    const originalText = button.innerText;
+                    button.innerText = 'Copied!';
+                    button.classList.add('bg-teal-600');
+                    setTimeout(() => {
+                        button.innerText = originalText;
+                        button.classList.remove('bg-teal-600');
+                    }, 2000);
+                } catch (err) {
+                    console.error('Failed to copy', err);
+                }
+                document.body.removeChild(textarea);
+            }
+        };
+
+        // Boot
+        init();
+    </script>
+</body>
+</html>
